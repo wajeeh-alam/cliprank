@@ -91,3 +91,14 @@ def test_export_cuts_full_quality_from_the_original(db, client):
     size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height",
                            "-of", "csv=p=0", str(config.EXPORTS / f"{ids[0]}.mp4")], capture_output=True, text=True)
     assert size.stdout.strip() == "1080,1920"  # original resolution, not the 720p preview
+
+
+def test_results_page_works_when_only_old_posts_are_scored(db, client):
+    # Right after uploading old posts, they get scores but no recording does yet,
+    # so there's nothing to rank them against.
+    ids, _ = seed_clips(db, n=2, n_videos=1)
+    db.run("UPDATE videos SET kind = 'library', label = 'good'")
+    db.run("UPDATE clips SET score = 1.0")
+    r = client.get(f"/api/videos/{db.one('SELECT video_id FROM clips')['video_id']}/results")
+    assert r.status_code == 200
+    assert all(c["percentile"] is None for t in r.json()["takes"] for c in t["clips"])
