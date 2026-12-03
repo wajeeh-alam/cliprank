@@ -295,7 +295,8 @@ def create_app() -> FastAPI:
         for c in db.all("""SELECT c.id, c.start_ms, c.end_ms, c.text, c.take, c.score, p.id AS post_id
                            FROM clips c LEFT JOIN posts p ON p.clip_id = c.id
                            WHERE c.video_id = ? AND c.ready = 1""", (vid,)):
-            c["percentile"] = bisect.bisect_left(pool, c["score"]) / len(pool) if c["score"] is not None else None
+            # pool is empty when only old posts have scores so far
+            c["percentile"] = bisect.bisect_left(pool, c["score"]) / len(pool) if c["score"] is not None and pool else None
             c["url"], c["poster"], c["download"] = f"/media/clip/{c['id']}", f"/media/thumb/{c['id']}", f"/media/export/{c['id']}"
             takes.setdefault(c["take"] or 0, []).append(c)
 
